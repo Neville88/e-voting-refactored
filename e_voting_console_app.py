@@ -1,3 +1,18 @@
+from utils.constants import (
+    MIN_CANDIDATE_AGE,
+    MAX_CANDIDATE_AGE,
+    REQUIRED_EDUCATION_LEVELS,
+    MIN_VOTER_AGE,
+)
+
+from utils.helpers import (
+    clear_screen,
+    pause,
+    generate_voter_card_number,
+    hash_password,
+)
+from data.storage import log_action, save_data, load_data
+
 import datetime
 import hashlib
 import random
@@ -178,10 +193,6 @@ audit_log = []
 current_user = None
 current_role = None
 
-MIN_CANDIDATE_AGE = 25
-MAX_CANDIDATE_AGE = 75
-REQUIRED_EDUCATION_LEVELS = ["Bachelor's Degree", "Master's Degree", "PhD", "Doctorate"]
-MIN_VOTER_AGE = 18
 
 admins[1] = {
     "id": 1, "username": "admin",
@@ -204,51 +215,7 @@ def generate_voter_card_number():
 def hash_password(password):
     return hashlib.sha256(password.encode()).hexdigest()
 
-def log_action(action, user, details):
-    audit_log.append({"timestamp": str(datetime.datetime.now()), "action": action, "user": user, "details": details})
 
-def save_data():
-    data = {
-        "candidates": candidates, "candidate_id_counter": candidate_id_counter,
-        "voting_stations": voting_stations, "station_id_counter": station_id_counter,
-        "polls": polls, "poll_id_counter": poll_id_counter,
-        "positions": positions, "position_id_counter": position_id_counter,
-        "voters": voters, "voter_id_counter": voter_id_counter,
-        "admins": admins, "admin_id_counter": admin_id_counter,
-        "votes": votes, "audit_log": audit_log
-    }
-    try:
-        with open("evoting_data.json", "w") as f:
-            json.dump(data, f, indent=2)
-        info("Data saved successfully")
-    except Exception as e:
-        error(f"Error saving data: {e}")
-
-def load_data():
-    global candidates, candidate_id_counter, voting_stations, station_id_counter
-    global polls, poll_id_counter, positions, position_id_counter
-    global voters, voter_id_counter, admins, admin_id_counter, votes, audit_log
-    try:
-        if os.path.exists("evoting_data.json"):
-            with open("evoting_data.json", "r") as f:
-                data = json.load(f)
-            candidates = {int(k): v for k, v in data.get("candidates", {}).items()}
-            candidate_id_counter = data.get("candidate_id_counter", 1)
-            voting_stations = {int(k): v for k, v in data.get("voting_stations", {}).items()}
-            station_id_counter = data.get("station_id_counter", 1)
-            polls = {int(k): v for k, v in data.get("polls", {}).items()}
-            poll_id_counter = data.get("poll_id_counter", 1)
-            positions = {int(k): v for k, v in data.get("positions", {}).items()}
-            position_id_counter = data.get("position_id_counter", 1)
-            voters = {int(k): v for k, v in data.get("voters", {}).items()}
-            voter_id_counter = data.get("voter_id_counter", 1)
-            admins = {int(k): v for k, v in data.get("admins", {}).items()}
-            admin_id_counter = data.get("admin_id_counter", 1)
-            votes = data.get("votes", [])
-            audit_log = data.get("audit_log", [])
-            info("Data loaded successfully")
-    except Exception as e:
-        error(f"Error loading data: {e}")
 
 
 ### login 
@@ -276,20 +243,20 @@ def login():
             if admin["username"] == username and admin["password"] == hashed:
                 if not admin["is_active"]:
                     error("This account has been deactivated.")
-                    log_action("LOGIN_FAILED", username, "Account deactivated")
+                    log_action(audit_log,audit_log, "LOGIN_FAILED", username, "Account deactivated")
                     pause()
                     return False
                 current_user = admin
                 current_role = "admin"
                 found = True
-                log_action("LOGIN", username, "Admin login successful")
+                log_action(audit_log,"LOGIN", username, "Admin login successful")
                 print()
                 success(f"Welcome, {admin['full_name']}!")
                 pause()
                 return True
         if not found:
             error("Invalid credentials.")
-            log_action("LOGIN_FAILED", username, "Invalid admin credentials")
+            log_action(audit_log,"LOGIN_FAILED", username, "Invalid admin credentials")
             pause()
             return False
 
@@ -305,26 +272,26 @@ def login():
             if voter["voter_card_number"] == voter_card and voter["password"] == hashed:
                 if not voter["is_active"]:
                     error("This voter account has been deactivated.")
-                    log_action("LOGIN_FAILED", voter_card, "Voter account deactivated")
+                    log_action(audit_log,"LOGIN_FAILED", voter_card, "Voter account deactivated")
                     pause()
                     return False
                 if not voter["is_verified"]:
                     warning("Your voter registration has not been verified yet.")
                     info("Please contact an admin to verify your registration.")
-                    log_action("LOGIN_FAILED", voter_card, "Voter not verified")
+                    log_action(audit_log,"LOGIN_FAILED", voter_card, "Voter not verified")
                     pause()
                     return False
                 current_user = voter
                 current_role = "voter"
                 found = True
-                log_action("LOGIN", voter_card, "Voter login successful")
+                log_action(audit_log,"LOGIN", voter_card, "Voter login successful")
                 print()
                 success(f"Welcome, {voter['full_name']}!")
                 pause()
                 return True
         if not found:
             error("Invalid voter card number or password.")
-            log_action("LOGIN_FAILED", voter_card, "Invalid voter credentials")
+            log_action(audit_log,"LOGIN_FAILED", voter_card, "Invalid voter credentials")
             pause()
             return False
 
@@ -419,7 +386,7 @@ def register_voter():
         "is_verified": False, "is_active": True, "has_voted_in": [],
         "registered_at": str(datetime.datetime.now()), "role": "voter"
     }
-    log_action("REGISTER", full_name, f"New voter registered with card: {voter_card}")
+    log_action(audit_log,"REGISTER", full_name, f"New voter registered with card: {voter_card}")
     print()
     success("Registration successful!")
     print(f"  {BOLD}Your Voter Card Number: {BRIGHT_YELLOW}{voter_card}{RESET}")
@@ -430,94 +397,8 @@ def register_voter():
     pause()
 
 
-### Admin
-def admin_dashboard():
-    while True:
-        clear_screen()
-        header("ADMIN DASHBOARD", THEME_ADMIN)
-        print(f"  {THEME_ADMIN}  ● {RESET}{BOLD}{current_user['full_name']}{RESET}  {DIM}│  Role: {current_user['role']}{RESET}")
-
-        subheader("Candidate Management", THEME_ADMIN_ACCENT)
-        menu_item(1, "Create Candidate", THEME_ADMIN)
-        menu_item(2, "View All Candidates", THEME_ADMIN)
-        menu_item(3, "Update Candidate", THEME_ADMIN)
-        menu_item(4, "Delete Candidate", THEME_ADMIN)
-        menu_item(5, "Search Candidates", THEME_ADMIN)
-
-        subheader("Voting Station Management", THEME_ADMIN_ACCENT)
-        menu_item(6, "Create Voting Station", THEME_ADMIN)
-        menu_item(7, "View All Stations", THEME_ADMIN)
-        menu_item(8, "Update Station", THEME_ADMIN)
-        menu_item(9, "Delete Station", THEME_ADMIN)
-
-        subheader("Polls & Positions", THEME_ADMIN_ACCENT)
-        menu_item(10, "Create Position", THEME_ADMIN)
-        menu_item(11, "View Positions", THEME_ADMIN)
-        menu_item(12, "Update Position", THEME_ADMIN)
-        menu_item(13, "Delete Position", THEME_ADMIN)
-        menu_item(14, "Create Poll", THEME_ADMIN)
-        menu_item(15, "View All Polls", THEME_ADMIN)
-        menu_item(16, "Update Poll", THEME_ADMIN)
-        menu_item(17, "Delete Poll", THEME_ADMIN)
-        menu_item(18, "Open/Close Poll", THEME_ADMIN)
-        menu_item(19, "Assign Candidates to Poll", THEME_ADMIN)
-
-        subheader("Voter Management", THEME_ADMIN_ACCENT)
-        menu_item(20, "View All Voters", THEME_ADMIN)
-        menu_item(21, "Verify Voter", THEME_ADMIN)
-        menu_item(22, "Deactivate Voter", THEME_ADMIN)
-        menu_item(23, "Search Voters", THEME_ADMIN)
-
-        subheader("Admin Management", THEME_ADMIN_ACCENT)
-        menu_item(24, "Create Admin Account", THEME_ADMIN)
-        menu_item(25, "View Admins", THEME_ADMIN)
-        menu_item(26, "Deactivate Admin", THEME_ADMIN)
-
-        subheader("Results & Reports", THEME_ADMIN_ACCENT)
-        menu_item(27, "View Poll Results", THEME_ADMIN)
-        menu_item(28, "View Detailed Statistics", THEME_ADMIN)
-        menu_item(29, "View Audit Log", THEME_ADMIN)
-        menu_item(30, "Station-wise Results", THEME_ADMIN)
-
-        subheader("System", THEME_ADMIN_ACCENT)
-        menu_item(31, "Save Data", THEME_ADMIN)
-        menu_item(32, "Logout", THEME_ADMIN)
-        print()
-        choice = prompt("Enter choice: ")
-
-        if choice == "1": create_candidate()
-        elif choice == "2": view_all_candidates()
-        elif choice == "3": update_candidate()
-        elif choice == "4": delete_candidate()
-        elif choice == "5": search_candidates()
-        elif choice == "6": create_voting_station()
-        elif choice == "7": view_all_stations()
-        elif choice == "8": update_station()
-        elif choice == "9": delete_station()
-        elif choice == "10": create_position()
-        elif choice == "11": view_positions()
-        elif choice == "12": update_position()
-        elif choice == "13": delete_position()
-        elif choice == "14": create_poll()
-        elif choice == "15": view_all_polls()
-        elif choice == "16": update_poll()
-        elif choice == "17": delete_poll()
-        elif choice == "18": open_close_poll()
-        elif choice == "19": assign_candidates_to_poll()
-        elif choice == "20": view_all_voters()
-        elif choice == "21": verify_voter()
-        elif choice == "22": deactivate_voter()
-        elif choice == "23": search_voters()
-        elif choice == "24": create_admin()
-        elif choice == "25": view_admins()
-        elif choice == "26": deactivate_admin()
-        elif choice == "27": view_poll_results()
-        elif choice == "28": view_detailed_statistics()
-        elif choice == "29": view_audit_log()
-        elif choice == "30": station_wise_results()
-        elif choice == "31": save_data(); pause()
-        elif choice == "32": log_action("LOGOUT", current_user["username"], "Admin logged out"); save_data(); break
-        else: error("Invalid choice."); pause()
+### Admin — implemented in ui.admin_ui
+from ui.admin_ui import admin_dashboard
 
 
 ## candidate crud
@@ -556,7 +437,7 @@ def create_candidate():
     criminal_record = prompt("Has Criminal Record? (yes/no): ").lower()
     if criminal_record == "yes":
         error("Candidates with criminal records are not eligible.")
-        log_action("CANDIDATE_REJECTED", current_user["username"], f"Candidate {full_name} rejected - criminal record")
+        log_action(audit_log,"CANDIDATE_REJECTED", current_user["username"], f"Candidate {full_name} rejected - criminal record")
         pause(); return
     years_experience = prompt("Years of Public Service/Political Experience: ")
     try: years_experience = int(years_experience)
@@ -569,7 +450,7 @@ def create_candidate():
         "is_active": True, "is_approved": True,
         "created_at": str(datetime.datetime.now()), "created_by": current_user["username"]
     }
-    log_action("CREATE_CANDIDATE", current_user["username"], f"Created candidate: {full_name} (ID: {candidate_id_counter})")
+    log_action(audit_log,"CREATE_CANDIDATE", current_user["username"], f"Created candidate: {full_name} (ID: {candidate_id_counter})")
     print()
     success(f"Candidate '{full_name}' created successfully! ID: {candidate_id_counter}")
     candidate_id_counter += 1
@@ -619,7 +500,7 @@ def update_candidate():
     if new_exp:
         try: c["years_experience"] = int(new_exp)
         except ValueError: warning("Invalid number, keeping old value.")
-    log_action("UPDATE_CANDIDATE", current_user["username"], f"Updated candidate: {c['full_name']} (ID: {cid})")
+    log_action(audit_log,"UPDATE_CANDIDATE", current_user["username"], f"Updated candidate: {c['full_name']} (ID: {cid})")
     print(); success(f"Candidate '{c['full_name']}' updated successfully!")
     save_data(); pause()
 
@@ -643,7 +524,7 @@ def delete_candidate():
     if confirm == "yes":
         deleted_name = candidates[cid]["full_name"]
         candidates[cid]["is_active"] = False
-        log_action("DELETE_CANDIDATE", current_user["username"], f"Deactivated candidate: {deleted_name} (ID: {cid})")
+        log_action(audit_log,"DELETE_CANDIDATE", current_user["username"], f"Deactivated candidate: {deleted_name} (ID: {cid})")
         print(); success(f"Candidate '{deleted_name}' has been deactivated.")
         save_data()
     else: info("Deletion cancelled.")
@@ -717,7 +598,7 @@ def create_voting_station():
         "contact": contact, "opening_time": opening_time, "closing_time": closing_time,
         "is_active": True, "created_at": str(datetime.datetime.now()), "created_by": current_user["username"]
     }
-    log_action("CREATE_STATION", current_user["username"], f"Created station: {name} (ID: {station_id_counter})")
+    log_action(audit_log,"CREATE_STATION", current_user["username"], f"Created station: {name} (ID: {station_id_counter})")
     print(); success(f"Voting Station '{name}' created! ID: {station_id_counter}")
     station_id_counter += 1
     save_data(); pause()
@@ -765,7 +646,7 @@ def update_station():
     if new_supervisor: s["supervisor"] = new_supervisor
     new_contact = prompt(f"Contact [{s['contact']}]: ")
     if new_contact: s["contact"] = new_contact
-    log_action("UPDATE_STATION", current_user["username"], f"Updated station: {s['name']} (ID: {sid})")
+    log_action(audit_log,"UPDATE_STATION", current_user["username"], f"Updated station: {s['name']} (ID: {sid})")
     print(); success(f"Station '{s['name']}' updated successfully!")
     save_data(); pause()
 
@@ -787,7 +668,7 @@ def delete_station():
         if prompt("Proceed with deactivation? (yes/no): ").lower() != "yes": info("Cancelled."); pause(); return
     if prompt(f"Confirm deactivation of '{voting_stations[sid]['name']}'? (yes/no): ").lower() == "yes":
         voting_stations[sid]["is_active"] = False
-        log_action("DELETE_STATION", current_user["username"], f"Deactivated station: {voting_stations[sid]['name']}")
+        log_action(audit_log,"DELETE_STATION", current_user["username"], f"Deactivated station: {voting_stations[sid]['name']}")
         print(); success(f"Station '{voting_stations[sid]['name']}' deactivated.")
         save_data()
     else: info("Cancelled.")
@@ -816,7 +697,7 @@ def create_position():
         "level": level.capitalize(), "max_winners": max_winners, "min_candidate_age": min_cand_age,
         "is_active": True, "created_at": str(datetime.datetime.now()), "created_by": current_user["username"]
     }
-    log_action("CREATE_POSITION", current_user["username"], f"Created position: {title} (ID: {position_id_counter})")
+    log_action(audit_log,"CREATE_POSITION", current_user["username"], f"Created position: {title} (ID: {position_id_counter})")
     print(); success(f"Position '{title}' created! ID: {position_id_counter}")
     position_id_counter += 1
     save_data(); pause()
@@ -859,7 +740,7 @@ def update_position():
     if new_seats:
         try: p["max_winners"] = int(new_seats)
         except ValueError: warning("Keeping old value.")
-    log_action("UPDATE_POSITION", current_user["username"], f"Updated position: {p['title']}")
+    log_action(audit_log,"UPDATE_POSITION", current_user["username"], f"Updated position: {p['title']}")
     print(); success("Position updated!")
     save_data(); pause()
 
@@ -879,7 +760,7 @@ def delete_position():
             if pp["position_id"] == pid and poll["status"] == "open": error(f"Cannot delete - in active poll: {poll['title']}"); pause(); return
     if prompt(f"Confirm deactivation of '{positions[pid]['title']}'? (yes/no): ").lower() == "yes":
         positions[pid]["is_active"] = False
-        log_action("DELETE_POSITION", current_user["username"], f"Deactivated position: {positions[pid]['title']}")
+        log_action(audit_log,"DELETE_POSITION", current_user["username"], f"Deactivated position: {positions[pid]['title']}")
         print(); success("Position deactivated.")
         save_data()
     pause()
@@ -932,7 +813,7 @@ def create_poll():
         "status": "draft", "total_votes_cast": 0,
         "created_at": str(datetime.datetime.now()), "created_by": current_user["username"]
     }
-    log_action("CREATE_POLL", current_user["username"], f"Created poll: {title} (ID: {poll_id_counter})")
+    log_action(audit_log,"CREATE_POLL", current_user["username"], f"Created poll: {title} (ID: {poll_id_counter})")
     print(); success(f"Poll '{title}' created! ID: {poll_id_counter}")
     warning("Status: DRAFT - Assign candidates and then open the poll.")
     poll_id_counter += 1
@@ -986,7 +867,7 @@ def update_poll():
     if new_end:
         try: datetime.datetime.strptime(new_end, "%Y-%m-%d"); poll["end_date"] = new_end
         except ValueError: warning("Invalid date, keeping old value.")
-    log_action("UPDATE_POLL", current_user["username"], f"Updated poll: {poll['title']}")
+    log_action(audit_log,"UPDATE_POLL", current_user["username"], f"Updated poll: {poll['title']}")
     print(); success("Poll updated!")
     save_data(); pause()
 
@@ -1008,7 +889,7 @@ def delete_poll():
         del polls[pid]
         global votes
         votes = [v for v in votes if v["poll_id"] != pid]
-        log_action("DELETE_POLL", current_user["username"], f"Deleted poll: {deleted_title}")
+        log_action(audit_log,"DELETE_POLL", current_user["username"], f"Deleted poll: {deleted_title}")
         print(); success(f"Poll '{deleted_title}' deleted.")
         save_data()
     pause()
@@ -1030,20 +911,20 @@ def open_close_poll():
         if not any(pos["candidate_ids"] for pos in poll["positions"]): error("Cannot open - no candidates assigned."); pause(); return
         if prompt(f"Open poll '{poll['title']}'? Voting will begin. (yes/no): ").lower() == "yes":
             poll["status"] = "open"
-            log_action("OPEN_POLL", current_user["username"], f"Opened poll: {poll['title']}")
+            log_action(audit_log,"OPEN_POLL", current_user["username"], f"Opened poll: {poll['title']}")
             print(); success(f"Poll '{poll['title']}' is now OPEN for voting!")
             save_data()
     elif poll["status"] == "open":
         if prompt(f"Close poll '{poll['title']}'? No more votes accepted. (yes/no): ").lower() == "yes":
             poll["status"] = "closed"
-            log_action("CLOSE_POLL", current_user["username"], f"Closed poll: {poll['title']}")
+            log_action(audit_log,"CLOSE_POLL", current_user["username"], f"Closed poll: {poll['title']}")
             print(); success(f"Poll '{poll['title']}' is now CLOSED.")
             save_data()
     elif poll["status"] == "closed":
         info("This poll is already closed.")
         if prompt("Reopen it? (yes/no): ").lower() == "yes":
             poll["status"] = "open"
-            log_action("REOPEN_POLL", current_user["username"], f"Reopened poll: {poll['title']}")
+            log_action(audit_log,"REOPEN_POLL", current_user["username"], f"Reopened poll: {poll['title']}")
             print(); success("Poll reopened!")
             save_data()
     pause()
@@ -1086,7 +967,7 @@ def assign_candidates_to_poll():
                 pos["candidate_ids"] = valid_ids
                 success(f"{len(valid_ids)} candidate(s) assigned.")
             except ValueError: error("Invalid input. Skipping this position.")
-    log_action("ASSIGN_CANDIDATES", current_user["username"], f"Updated candidates for poll: {poll['title']}")
+    log_action(audit_log,"ASSIGN_CANDIDATES", current_user["username"], f"Updated candidates for poll: {poll['title']}")
     save_data(); pause()
 
 
@@ -1126,13 +1007,13 @@ def verify_voter():
         if vid not in voters: error("Voter not found."); pause(); return
         if voters[vid]["is_verified"]: info("Already verified."); pause(); return
         voters[vid]["is_verified"] = True
-        log_action("VERIFY_VOTER", current_user["username"], f"Verified voter: {voters[vid]['full_name']}")
+        log_action(audit_log,"VERIFY_VOTER", current_user["username"], f"Verified voter: {voters[vid]['full_name']}")
         print(); success(f"Voter '{voters[vid]['full_name']}' verified!")
         save_data()
     elif choice == "2":
         count = 0
         for vid in unverified: voters[vid]["is_verified"] = True; count += 1
-        log_action("VERIFY_ALL_VOTERS", current_user["username"], f"Verified {count} voters")
+        log_action(audit_log,"VERIFY_ALL_VOTERS", current_user["username"], f"Verified {count} voters")
         print(); success(f"{count} voters verified!")
         save_data()
     pause()
@@ -1149,7 +1030,7 @@ def deactivate_voter():
     if not voters[vid]["is_active"]: info("Already deactivated."); pause(); return
     if prompt(f"Deactivate '{voters[vid]['full_name']}'? (yes/no): ").lower() == "yes":
         voters[vid]["is_active"] = False
-        log_action("DEACTIVATE_VOTER", current_user["username"], f"Deactivated voter: {voters[vid]['full_name']}")
+        log_action(audit_log,"DEACTIVATE_VOTER", current_user["username"], f"Deactivated voter: {voters[vid]['full_name']}")
         print(); success("Voter deactivated.")
         save_data()
     pause()
@@ -1208,7 +1089,7 @@ def create_admin():
         "full_name": full_name, "email": email, "role": role,
         "created_at": str(datetime.datetime.now()), "is_active": True
     }
-    log_action("CREATE_ADMIN", current_user["username"], f"Created admin: {username} (Role: {role})")
+    log_action(audit_log,"CREATE_ADMIN", current_user["username"], f"Created admin: {username} (Role: {role})")
     print(); success(f"Admin '{username}' created with role: {role}")
     admin_id_counter += 1
     save_data(); pause()
@@ -1241,7 +1122,7 @@ def deactivate_admin():
     if aid == current_user["id"]: error("Cannot deactivate your own account."); pause(); return
     if prompt(f"Deactivate '{admins[aid]['username']}'? (yes/no): ").lower() == "yes":
         admins[aid]["is_active"] = False
-        log_action("DEACTIVATE_ADMIN", current_user["username"], f"Deactivated admin: {admins[aid]['username']}")
+        log_action(audit_log,"DEACTIVATE_ADMIN", current_user["username"], f"Deactivated admin: {admins[aid]['username']}")
         print(); success("Admin deactivated.")
         save_data()
     pause()
@@ -1271,7 +1152,7 @@ def voter_dashboard():
         elif choice == "4": view_closed_poll_results_voter()
         elif choice == "5": view_voter_profile()
         elif choice == "6": change_voter_password()
-        elif choice == "7": log_action("LOGOUT", current_user["voter_card_number"], "Voter logged out"); save_data(); break
+        elif choice == "7": log_action(audit_log,"LOGOUT", current_user["voter_card_number"], "Voter logged out"); save_data(); break
         else: error("Invalid choice."); pause()
 
 
@@ -1349,7 +1230,7 @@ def cast_vote():
     for vid, v in voters.items():
         if v["id"] == current_user["id"]: v["has_voted_in"].append(pid); break
     polls[pid]["total_votes_cast"] += 1
-    log_action("CAST_VOTE", current_user["voter_card_number"], f"Voted in poll: {poll['title']} (Hash: {vote_hash})")
+    log_action(audit_log,"CAST_VOTE", current_user["voter_card_number"], f"Voted in poll: {poll['title']} (Hash: {vote_hash})")
     print()
     success("Your vote has been recorded successfully!")
     print(f"  {DIM}Vote Reference:{RESET} {BRIGHT_YELLOW}{vote_hash}{RESET}")
@@ -1438,7 +1319,7 @@ def change_voter_password():
     current_user["password"] = hash_password(new_pass)
     for vid, v in voters.items():
         if v["id"] == current_user["id"]: v["password"] = hash_password(new_pass); break
-    log_action("CHANGE_PASSWORD", current_user["voter_card_number"], "Password changed")
+    log_action(audit_log,"CHANGE_PASSWORD", current_user["voter_card_number"], "Password changed")
     print(); success("Password changed successfully!")
     save_data(); pause()
 
@@ -1616,15 +1497,42 @@ def view_audit_log():
 ### main app
 def main():
     global current_user, current_role
+    global candidates, candidate_id_counter
+    global voting_stations, station_id_counter
+    global polls, poll_id_counter
+    global positions, position_id_counter
+    global voters, voter_id_counter
+    global admins, admin_id_counter
+    global votes, audit_log
+    
     print(f"\n  {THEME_LOGIN}Loading E-Voting System...{RESET}")
-    load_data()
+    loaded_data = load_data(info, error)
+
+    if loaded_data:
+        candidates = loaded_data["candidates"]
+        candidate_id_counter = loaded_data["candidate_id_counter"]
+        voting_stations = loaded_data["voting_stations"]
+        station_id_counter = loaded_data["station_id_counter"]
+        polls = loaded_data["polls"]
+        poll_id_counter = loaded_data["poll_id_counter"]
+        positions = loaded_data["positions"]
+        position_id_counter = loaded_data["position_id_counter"]
+        voters = loaded_data["voters"]
+        voter_id_counter = loaded_data["voter_id_counter"]
+        admins = loaded_data["admins"]
+        admin_id_counter = loaded_data["admin_id_counter"]
+        votes = loaded_data["votes"]
+        audit_log = loaded_data["audit_log"]
+
     time.sleep(1)
     while True:
         clear_screen()
         logged_in = login()
         if logged_in:
-            if current_role == "admin": admin_dashboard()
-            elif current_role == "voter": voter_dashboard()
+            if current_role == "admin":
+                admin_dashboard()
+            elif current_role == "voter":
+                voter_dashboard()
             current_user = None
             current_role = None
 

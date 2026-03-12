@@ -1,0 +1,166 @@
+{
+  "candidates": {
+    "1": {
+      "id": 1,
+      "full_name": "Ogwang Andrew",
+      "national_id": "S23B23/050",
+      "date_of_birth": "1999-04-13",
+      "age": 26,
+      "gender": "M",
+      "education": "Bachelor's Degree",
+      "party": "NUP",
+      "manifesto": "A man of Action",
+      "address": "Mukono",
+      "phone": "0793267554",
+      "email": "ogwang@gmail.com",
+      "has_criminal_record": false,
+      "years_experience": 3,
+      "is_active": true,
+      "is_approved": true,
+      "created_at": "2026-03-12 11:42:34.113410",
+      "created_by": "admin"
+    }
+  },
+  "candidate_id_counter": 2,
+  "voting_stations": {
+    "1": {
+      "id": 1,
+      "name": "Mukono Main Station",
+      "location": "Mukono",
+      "region": "Mukono",
+      "capacity": 500,
+      "registered_voters": 0,
+      "supervisor": "Katende Derrick",
+      "contact": "0702164757",
+      "opening_time": "09:00",
+      "closing_time": "17:00",
+      "is_active": true,
+      "created_at": "2026-03-12 11:35:04.022956",
+      "created_by": "admin"
+    },
+    "2": {
+      "id": 2,
+      "name": "Mess",
+      "location": "Makindye",
+      "region": "Kampala",
+      "capacity": 360,
+      "registered_voters": 0,
+      "supervisor": "Mutumba Benjamin",
+      "contact": "0703444432",
+      "opening_time": "09:00",
+      "closing_time": "17:00",
+      "is_active": true,
+      "created_at": "2026-03-12 11:46:00.346807",
+      "created_by": "admin"
+    }
+  },
+  "station_id_counter": 3,
+  "polls": {
+    "1": {
+      "id": 1,
+      "title": "UCU Guild Elections 2026",
+      "description": "annual elections",
+      "election_type": "primary",
+      "start_date": "2026-03-20",
+      "end_date": "2026-03-21",
+      "positions": [
+        {
+          "position_id": 1,
+          "position_title": "Guild President",
+          "candidate_ids": [
+            1
+          ],
+          "max_winners": 2
+        }
+      ],
+      "station_ids": [
+        1
+      ],
+      "status": "open",
+      "total_votes_cast": 0,
+      "created_at": "2026-03-12 11:38:50.124428",
+      "created_by": "admin"
+    }
+  },
+  "poll_id_counter": 2,
+  "positions": {
+    "1": {
+      "id": 1,
+      "title": "Guild President",
+      "description": "Leader of the guild",
+      "level": "Local",
+      "max_winners": 2,
+      "min_candidate_age": 23,
+      "is_active": true,
+      "created_at": "2026-03-12 11:37:03.256838",
+      "created_by": "admin"
+    }
+  },
+  "position_id_counter": 2,
+  "voters": {},
+  "voter_id_counter": 1,
+  "admins": {
+    "1": {
+      "id": 1,
+      "username": "admin",
+      "password": "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
+      "full_name": "System Administrator",
+      "email": "admin@evote.com",
+      "role": "super_admin",
+      "created_at": "2026-03-12 11:00:56.085792",
+      "is_active": true
+    }
+  },
+  "admin_id_counter": 2,
+  "votes": [],
+  "audit_log": [
+    {
+      "timestamp": "2026-03-12 11:26:06.948647",
+      "action": "LOGIN",
+      "user": "admin",
+      "details": "Admin login successful"
+    },
+    {
+      "timestamp": "2026-03-12 11:35:04.040398",
+      "action": "CREATE_STATION",
+      "user": "admin",
+      "details": "Created station: Mukono Main Station (ID: 1)"
+    },
+    {
+      "timestamp": "2026-03-12 11:37:03.256922",
+      "action": "CREATE_POSITION",
+      "user": "admin",
+      "details": "Created position: Guild President (ID: 1)"
+    },
+    {
+      "timestamp": "2026-03-12 11:38:50.124484",
+      "action": "CREATE_POLL",
+      "user": "admin",
+      "details": "Created poll: UCU Guild Elections 2026 (ID: 1)"
+    },
+    {
+      "timestamp": "2026-03-12 11:42:34.113472",
+      "action": "CREATE_CANDIDATE",
+      "user": "admin",
+      "details": "Created candidate: Ogwang Andrew (ID: 1)"
+    },
+    {
+      "timestamp": "2026-03-12 11:43:28.371757",
+      "action": "ASSIGN_CANDIDATES",
+      "user": "admin",
+      "details": "Updated candidates for poll: UCU Guild Elections 2026"
+    },
+    {
+      "timestamp": "2026-03-12 11:43:58.956474",
+      "action": "OPEN_POLL",
+      "user": "admin",
+      "details": "Opened poll: UCU Guild Elections 2026"
+    },
+    {
+      "timestamp": "2026-03-12 11:46:00.346860",
+      "action": "CREATE_STATION",
+      "user": "admin",
+      "details": "Created station: Mess (ID: 2)"
+    }
+  ]
+}
